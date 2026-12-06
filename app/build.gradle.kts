@@ -27,11 +27,16 @@ private val localProperties = getLocalProperties()
 
 val vMajor = 3
 val vMinor = 4
-val vPatch = 2
+val vPatch = 3
 val isAlpha = false
 
 android {
-    compileSdk = 37
+    // Compose 1.13 needs the 37.1+ APIs at compile time; targetSdk stays 37.
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
 
     namespace = "com.weberbox.pifire"
 
@@ -230,20 +235,17 @@ fun getLocalProperties(): Properties {
 
 fun getCurrentTime(): String = System.currentTimeMillis().toString()
 
-fun getGitRevCount(): String {
-    val process = ProcessBuilder("git", "rev-list", "--count", "HEAD")
-        .redirectErrorStream(true)
-        .start()
-    val output = process.inputStream.bufferedReader().use { it.readText() }.trim()
-    process.waitFor()
-    return output
-}
+fun getGitRevCount(): String = gitOutput("rev-list", "--count", "HEAD")
 
-fun getGitBranch(): String {
-    val process = ProcessBuilder("git", "rev-parse", "--abbrev-ref", "HEAD")
-        .redirectErrorStream(true)
-        .start()
-    val output = process.inputStream.bufferedReader().use { it.readText() }.trim()
-    process.waitFor()
-    return output
+fun getGitBranch(): String = gitOutput("rev-parse", "--abbrev-ref", "HEAD")
+
+// providers.exec instead of ProcessBuilder: Gradle deprecated starting processes at configuration time
+// outside it. A source archive without .git gets "unknown" instead of failing.
+fun gitOutput(vararg args: String): String {
+    val result = providers.exec {
+        commandLine("git", *args)
+        isIgnoreExitValue = true
+    }
+    val output = result.standardOutput.asText.get().trim()
+    return if (result.result.get().exitValue == 0 && output.isNotEmpty()) output else "unknown"
 }
