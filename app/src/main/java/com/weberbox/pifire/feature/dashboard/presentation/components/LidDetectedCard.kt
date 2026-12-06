@@ -56,7 +56,7 @@ internal fun LidDetectedCard(
         if (lidOpenEndTime > 0) {
             val currentTime = Instant.now().epochSecond
             val totalSeconds = lidOpenEndTime - currentTime
-            (totalSeconds - 1 downTo 0).onEach { out ->
+            (totalSeconds - 1 downTo 0).forEach { out ->
                 delay(1000.milliseconds)
                 remainingTime = out.toInt()
             }

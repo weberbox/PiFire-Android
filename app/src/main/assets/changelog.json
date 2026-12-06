@@ -1,9 +1,33 @@
 {
   "changelog": [
     {
-      "version": "3.4.3",
+      "version": "3.4.4",
       "date": "",
       "current": true,
+      "isAlpha": false,
+      "logs": [
+        {
+          "type": "imp",
+          "text": "Messages now show above open sheets and dialogs instead of behind them"
+        },
+        {
+          "type": "imp",
+          "text": "Quick confirmations, like a test push sent or an admin action completed, show as short toasts"
+        },
+        {
+          "type": "imp",
+          "text": "A required update on Google Play only blocks the app once Play can install it"
+        },
+        {
+          "type": "fix",
+          "text": "Bugfix Smart Start accepting temperatures above the probe maximum on Celsius servers"
+        }
+      ]
+    },
+    {
+      "version": "3.4.3",
+      "date": "",
+      "current": false,
       "isAlpha": false,
       "logs": [
         {

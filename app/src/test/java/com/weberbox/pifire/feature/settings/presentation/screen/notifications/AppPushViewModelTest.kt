@@ -79,9 +79,10 @@ class AppPushViewModelTest {
         coEvery { repo.removeServerDevice("b2") } returns Result.Success(Unit)
         coEvery { repo.getServerDevices() } returns Result.Success(listOf(pixel))
 
+        // The reloaded list shows the result, so no message.
         viewModel.effect.test {
             viewModel.setEvent(AppPushContract.Event.DeleteDevice("b2"))
-            assertFalse((awaitItem() as AppPushContract.Effect.Notification).error)
+            expectNoEvents()
         }
         coVerify { repo.removeServerDevice("b2") }
         assertEquals(listOf(pixel), viewModel.viewState.value.devices)

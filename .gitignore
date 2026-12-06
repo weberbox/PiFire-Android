@@ -47,3 +47,6 @@ keystore.properties
 .claude/settings.local.json
 /CLAUDE.local.md
 /PENDING_CHANGES.md
+
+# Written by the release workflow from changelog.json
+/app/src/playstore/play/release-notes/

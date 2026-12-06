@@ -395,6 +395,7 @@ class DashboardViewModel @Inject constructor(
                     DashContract.Effect.Notification(
                         text = UiText(R.string.alerter_smoke_plus_disabled),
                         error = false,
+                        isToast = true,
                     )
                 }
             }
@@ -412,6 +413,7 @@ class DashboardViewModel @Inject constructor(
                     DashContract.Effect.Notification(
                         text = UiText(R.string.alerter_pwm_control_disabled),
                         error = false,
+                        isToast = true,
                     )
                 }
             }

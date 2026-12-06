@@ -3,11 +3,13 @@ package com.weberbox.pifire.core.ui.components
 import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.displayCutoutPadding
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -30,6 +32,7 @@ import com.composeunstyled.UnstyledDialog
 import com.composeunstyled.UnstyledDialogPanel
 import com.composeunstyled.UnstyledScrim
 import com.weberbox.pifire.R
+import com.weberbox.pifire.core.ui.components.message.OverlayMessageHost
 import com.weberbox.pifire.core.ui.state.EventDialogState
 import com.weberbox.pifire.core.ui.theme.PiFireTheme
 import com.weberbox.pifire.core.ui.theme.spacing
@@ -74,6 +77,12 @@ fun EventAlertDialog(
                 event = event,
                 onAction = { action -> eventDialogState.runAction(action) },
             )
+        }
+        // Messages raised while the dialog is open draw above it, not behind it.
+        if (eventDialogState.state.visible) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                OverlayMessageHost(modifier = Modifier.align(Alignment.TopCenter))
+            }
         }
     }
 }

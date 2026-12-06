@@ -17,7 +17,11 @@ data class UiMessage(val text: UiText, val style: Style) {
         fun alert(text: UiText) = UiMessage(text = text, style = Style.Alert)
         fun error(text: UiText) = UiMessage(text = text, style = Style.Error)
 
-        /** For contract effects that carry an error flag. */
-        fun of(text: UiText, isError: Boolean) = if (isError) error(text = text) else alert(text = text)
+        /** For contract effects that carry an error flag (and, where used, a toast flag). */
+        fun of(text: UiText, isError: Boolean, isToast: Boolean = false) = when {
+            isError -> error(text = text)
+            isToast -> toast(text = text)
+            else -> alert(text = text)
+        }
     }
 }

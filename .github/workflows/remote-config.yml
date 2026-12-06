@@ -1,0 +1,51 @@
+# Publishes config_app_update_v2.json from master to Remote Config by hand. The release workflow
+# does this automatically, except for a raised minVersionCode that could block older app versions
+# before Google Play offers the update; run this once the release is live on Play:
+#   gh workflow run remote-config.yml --ref master
+# validate_only checks the change without publishing it (from any branch).
+#
+# Repository secrets: FIREBASE_SERVICE_ACCOUNT_JSON (see release.yml).
+name: Remote Config
+
+on:
+  workflow_dispatch:
+    inputs:
+      validate_only:
+        description: Check the change without publishing it
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: remote-config
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Publish app_update_config_v2
+        env:
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          VALIDATE_ONLY: ${{ inputs.validate_only }}
+        run: |
+          if [ "$VALIDATE_ONLY" != "true" ] && [ "$GITHUB_REF" != "refs/heads/master" ]; then
+            echo "::error::Remote Config is only published from master; use validate_only on other branches"
+            exit 1
+          fi
+          if [ -z "$FIREBASE_SERVICE_ACCOUNT_JSON" ]; then
+            echo "::error::Missing repository secret FIREBASE_SERVICE_ACCOUNT_JSON"
+            exit 1
+          fi
+          # The runner's system Python refuses pip installs, so use a virtualenv.
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet --disable-pip-version-check google-auth==2.63.3 requests==2.34.2
+          args="--allow-min-raise"
+          if [ "$VALIDATE_ONLY" = "true" ]; then
+            args="$args --validate-only"
+          fi
+          "$RUNNER_TEMP/venv/bin/python" .github/scripts/push_remote_config.py $args

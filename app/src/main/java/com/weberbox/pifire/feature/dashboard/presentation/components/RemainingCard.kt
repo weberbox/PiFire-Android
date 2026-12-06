@@ -68,7 +68,7 @@ internal fun RemainingCard(
                 else -> remainingTime = 0
             }
             val totalSeconds = endTime - currentTime
-            (totalSeconds - 1 downTo 0).onEach { out ->
+            (totalSeconds - 1 downTo 0).forEach { out ->
                 delay(1000.milliseconds)
                 remainingTime = out.toInt()
             }

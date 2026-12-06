@@ -1,4 +1,6 @@
 import com.android.build.api.variant.impl.VariantOutputImpl
+import com.github.triplet.gradle.androidpublisher.ReleaseStatus
+import com.github.triplet.gradle.androidpublisher.ResolutionStrategy
 import io.sentry.android.gradle.extensions.InstrumentationFeature
 import java.io.FileInputStream
 import java.util.EnumSet
@@ -13,6 +15,7 @@ plugins {
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.kotlin.android.ksp)
+    alias(libs.plugins.play.publisher)
 }
 
 // google-services.json isn't committed. Clean clones build against a placeholder with fake ids, so
@@ -27,7 +30,7 @@ private val localProperties = getLocalProperties()
 
 val vMajor = 3
 val vMinor = 4
-val vPatch = 3
+val vPatch = 4
 val isAlpha = false
 
 android {
@@ -119,6 +122,25 @@ android {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
     }
+
+    playConfigs {
+        register("playstore") {
+            enabled.set(true)
+        }
+    }
+}
+
+// Google Play publishing (release workflow only). Credentials come from the
+// ANDROID_PUBLISHER_CREDENTIALS environment variable, never a file. Release notes are written by the
+// workflow to src/playstore/play/release-notes/ from changelog.json.
+play {
+    enabled.set(false)
+    // Open testing ("beta" in the Play API); switch to "production" once the app leaves testing.
+    track.set("beta")
+    releaseStatus.set(ReleaseStatus.COMPLETED)
+    defaultToAppBundles.set(true)
+    // A rerun after the bundle already reached Play skips the upload instead of failing.
+    resolutionStrategy.set(ResolutionStrategy.IGNORE)
 }
 
 androidComponents {

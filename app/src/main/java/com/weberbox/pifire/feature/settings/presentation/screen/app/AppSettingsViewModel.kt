@@ -94,6 +94,7 @@ class AppSettingsViewModel @Inject constructor(
                 is Result.Success -> AppContract.Effect.Notification(
                     text = UiText(resId = R.string.settings_dev_test_push_sent),
                     error = false,
+                    isToast = true,
                 )
 
                 is Result.Error -> AppContract.Effect.Notification(

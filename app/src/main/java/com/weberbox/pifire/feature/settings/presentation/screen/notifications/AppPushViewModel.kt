@@ -1,13 +1,11 @@
 package com.weberbox.pifire.feature.settings.presentation.screen.notifications
 
 import androidx.lifecycle.viewModelScope
-import com.weberbox.pifire.R
 import com.weberbox.pifire.core.common.model.Result
 import com.weberbox.pifire.core.repo.PushRepo
 import com.weberbox.pifire.core.repo.SettingsRepo
 import com.weberbox.pifire.core.ui.base.BaseViewModel
 import com.weberbox.pifire.core.ui.util.AsUiText.asUiText
-import com.weberbox.pifire.core.ui.util.UiText
 import com.weberbox.pifire.feature.settings.presentation.contract.AppPushContract
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.launch
@@ -129,10 +127,7 @@ class AppPushViewModel @Inject constructor(
         setState { copy(isLoading = true) }
         viewModelScope.launch {
             when (val result = pushRepo.removeServerDevice(id)) {
-                is Result.Success -> {
-                    setEffect { AppPushContract.Effect.Notification(text = UiText(resId = R.string.settings_app_push_deleted)) }
-                    loadDevices()
-                }
+                is Result.Success -> loadDevices()
 
                 is Result.Error -> {
                     setState { copy(isLoading = false) }

@@ -394,7 +394,7 @@ private fun HandleSideEffects(
 
                 is AdminContract.Effect.Notification -> {
                     activity?.showMessage(
-                        message = UiMessage.of(text = effect.text, isError = effect.error),
+                        message = UiMessage.of(text = effect.text, isError = effect.error, isToast = effect.isToast),
                     )
                 }
             }

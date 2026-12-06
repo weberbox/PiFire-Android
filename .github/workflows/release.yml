@@ -1,10 +1,16 @@
-# Drafts a GitHub release with the signed github-flavor APK when a new version lands on master.
-# Publish the draft by hand. Pushes whose version already has a release (or draft) are skipped.
+# Releases a new version when it lands on master: uploads the playstore AAB to Google Play's
+# open testing track (live once Play's review passes), publishes a GitHub release with the github APK,
+# then publishes config_app_update_v2.json to Remote Config. Apps on 3.4.4+ wait for Play to offer
+# an update before showing it, so the config can go out before Play's review finishes. A raised
+# minVersionCode is held back while older apps could be blocked early: run remote-config.yml once
+# the release is live on Play. Pushes whose version already has a GitHub release are skipped.
 #
 # To test a change to this workflow before it reaches master, run it on another branch as a dry run:
 #   gh workflow run release.yml --ref development -f dry_run=true
-# A dry run builds, signs and verifies the APK and writes the notes to the run summary, but creates
-# no release, even if one already exists for the version.
+# A dry run builds, signs and verifies the APK and AAB, writes the notes to the run summary and
+# validates the Remote Config change, but publishes nothing, even if the version already exists.
+# It still fails at "Release notes" unless changelog.json's current entry matches the app version, so
+# bump the version and add its changelog entry together before running one.
 #
 # Repository secrets (Settings > Secrets and variables > Actions):
 #   KEYSTORE_BASE64             release keystore, base64-encoded
@@ -14,6 +20,10 @@
 #   GOOGLE_SERVICES_JSON_BASE64 app/google-services.json, base64-encoded
 #   SENTRY_DSN, ONESIGNAL_APP_ID, PUSH_RELAY_URL   same values as local.properties
 #   SENTRY_PROPERTIES           optional: contents of sentry.properties, to upload the R8 mapping
+#   PLAY_SERVICE_ACCOUNT_JSON   Play Console service account key (JSON) allowed to release this
+#                               app; not needed for dry runs
+#   FIREBASE_SERVICE_ACCOUNT_JSON  Firebase service account key (JSON) with the Remote Config Admin
+#                               role; optional for dry runs (the check is skipped without it)
 name: Release
 
 on:
@@ -22,7 +32,7 @@ on:
   workflow_dispatch:
     inputs:
       dry_run:
-        description: Build and verify only; don't create a release
+        description: Build and verify only; don't publish anything
         type: boolean
         default: true
 
@@ -62,7 +72,7 @@ jobs:
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
         run: |
           if [ "$DRY_RUN" = "true" ]; then
-            echo "Dry run: building $TAG without creating a release"
+            echo "Dry run: building $TAG without publishing anything"
             echo "dry_run=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -70,7 +80,8 @@ jobs:
             echo "::error::Releases are only created from master; run other branches with dry_run"
             exit 1
           fi
-          # Lists drafts too, so a second push before publishing doesn't create another draft.
+          # Play is uploaded before the GitHub release, so a run that failed in between runs again
+          # in full; Play skips a version it already has.
           if gh release list --limit 100 --json tagName --jq '.[].tagName' | grep -qx "$TAG" \
             || git rev-parse -q --verify "refs/tags/$TAG" > /dev/null; then
             echo "$TAG already has a release or tag, nothing to do"
@@ -79,7 +90,14 @@ jobs:
 
       - name: Release notes
         if: steps.check.outputs.skip != 'true'
-        run: python3 .github/scripts/release_notes.py "${{ steps.version.outputs.version }}" > "$RUNNER_TEMP/notes.md"
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          python3 .github/scripts/release_notes.py "$VERSION" > "$RUNNER_TEMP/notes.md"
+          # Gradle Play Publisher uploads this as the release's "What's new".
+          notes=app/src/playstore/play/release-notes/en-US/default.txt
+          mkdir -p "$(dirname "$notes")"
+          python3 .github/scripts/release_notes.py "$VERSION" --play > "$notes"
 
       - name: Check secrets
         if: steps.check.outputs.skip != 'true'
@@ -89,10 +107,18 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          DRY_RUN: ${{ steps.check.outputs.dry_run }}
         run: |
-          # Without these the build silently falls back to an unsigned APK or placeholder Firebase ids.
+          # Without these the build silently falls back to an unsigned APK or placeholder Firebase
+          # ids, or a release would stop halfway.
+          required="KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD GOOGLE_SERVICES_JSON_BASE64"
+          if [ "$DRY_RUN" != "true" ]; then
+            required="$required PLAY_SERVICE_ACCOUNT_JSON FIREBASE_SERVICE_ACCOUNT_JSON"
+          fi
           missing=""
-          for name in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD GOOGLE_SERVICES_JSON_BASE64; do
+          for name in $required; do
             [ -n "${!name}" ] || missing="$missing $name"
           done
           if [ -n "$missing" ]; then
@@ -199,34 +225,50 @@ jobs:
           unzip -q "$file" -d "$RUNNER_TEMP"
           echo "GRADLE_BIN=$RUNNER_TEMP/gradle-$version/bin/gradle" >> "$GITHUB_ENV"
 
-      - name: Build release APK
+      - name: Build release APK and AAB
         if: steps.check.outputs.skip != 'true'
         run: |
           # Runs the verified distribution directly; the wrapper would download it again.
-          "$GRADLE_BIN" :app:assembleGithubRelease -PpropertiesFile="$RUNNER_TEMP/keystore.properties"
+          "$GRADLE_BIN" :app:assembleGithubRelease :app:bundlePlaystoreRelease \
+            -PpropertiesFile="$RUNNER_TEMP/keystore.properties"
 
-      - name: Verify signature
+      - name: Verify signatures
         if: steps.check.outputs.skip != 'true'
-        id: apk
+        id: artifacts
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           apk="app/build/outputs/apk/github/release/pifire-github-release-$VERSION.apk"
           apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
           "$apksigner" verify "$apk"
-          echo "path=$apk" >> "$GITHUB_OUTPUT"
+          aab=$(ls app/build/outputs/bundle/playstoreRelease/*.aab)
+          # Not -strict: Android signing certificates are self-signed, which -strict calls an error.
+          # Unsigned or tampered entries still fail, and the key must be the APK's.
+          jarsigner -verify "$aab" | tee "$RUNNER_TEMP/aab-verify.txt"
+          grep -q "^jar verified" "$RUNNER_TEMP/aab-verify.txt"
+          apk_cert=$("$apksigner" verify --print-certs "$apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1)
+          aab_cert=$(keytool -printcert -jarfile "$aab" | sed -n 's/.*SHA256: //p' | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')
+          if [ -z "$apk_cert" ] || [ "$apk_cert" != "$aab_cert" ]; then
+            echo "::error::The AAB isn't signed with the APK's key"
+            exit 1
+          fi
+          echo "apk=$apk" >> "$GITHUB_OUTPUT"
+          echo "aab=$aab" >> "$GITHUB_OUTPUT"
 
       - name: Dry run summary
         if: steps.check.outputs.dry_run == 'true'
         env:
           VERSION: ${{ steps.version.outputs.version }}
-          APK: ${{ steps.apk.outputs.path }}
+          APK: ${{ steps.artifacts.outputs.apk }}
+          AAB: ${{ steps.artifacts.outputs.aab }}
         run: |
           apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
           {
-            echo "## Dry run: v$VERSION, no release created"
+            echo "## Dry run: v$VERSION, nothing published"
             echo
             echo "**APK:** \`$(basename "$APK")\`, $(stat -c %s "$APK") bytes"
+            echo
+            echo "**AAB:** \`$(basename "$AAB")\`, $(stat -c %s "$AAB") bytes"
             echo
             echo "**Signing certificate:**"
             echo '```'
@@ -236,19 +278,52 @@ jobs:
             echo "**Release notes:**"
             echo
             cat "$RUNNER_TEMP/notes.md"
+            echo
+            echo "**Google Play \"What's new\":**"
+            echo '```'
+            cat app/src/playstore/play/release-notes/en-US/default.txt
+            echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Create draft release
+      - name: Publish to Google Play
+        if: steps.check.outputs.skip != 'true' && steps.check.outputs.dry_run != 'true'
+        env:
+          ANDROID_PUBLISHER_CREDENTIALS: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          # The bundle built above is up to date, so this only uploads it with its release notes.
+          "$GRADLE_BIN" :app:publishPlaystoreReleaseBundle -PpropertiesFile="$RUNNER_TEMP/keystore.properties"
+
+      - name: Create GitHub release
         if: steps.check.outputs.skip != 'true' && steps.check.outputs.dry_run != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
+          APK: ${{ steps.artifacts.outputs.apk }}
         run: |
-          gh release create "v$VERSION" "${{ steps.apk.outputs.path }}" \
-            --draft \
+          gh release create "v$VERSION" "$APK" \
             --target "$GITHUB_SHA" \
             --title "Version $VERSION" \
-            --notes-file "$RUNNER_TEMP/notes.md"
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            --latest
+
+      - name: Remote Config
+        if: steps.check.outputs.skip != 'true'
+        env:
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          DRY_RUN: ${{ steps.check.outputs.dry_run }}
+        run: |
+          if [ -z "$FIREBASE_SERVICE_ACCOUNT_JSON" ]; then
+            echo "No FIREBASE_SERVICE_ACCOUNT_JSON secret: Remote Config not checked" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          # The runner's system Python refuses pip installs, so use a virtualenv.
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet --disable-pip-version-check google-auth==2.63.3 requests==2.34.2
+          if [ "$DRY_RUN" = "true" ]; then
+            "$RUNNER_TEMP/venv/bin/python" .github/scripts/push_remote_config.py --validate-only
+          else
+            "$RUNNER_TEMP/venv/bin/python" .github/scripts/push_remote_config.py
+          fi
 
       - name: Clean up secrets
         if: always()

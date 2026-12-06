@@ -10,6 +10,7 @@ import com.weberbox.pifire.feature.update.data.mapper.toUpdatePolicy
 import com.weberbox.pifire.feature.update.data.model.AppUpdatePolicy
 import com.weberbox.pifire.feature.update.data.model.AvailableUpdate
 import com.weberbox.pifire.feature.update.data.model.InstallProgress
+import com.weberbox.pifire.feature.update.data.model.UpdateCheck
 import com.weberbox.pifire.feature.update.data.model.UpdateSource
 import dagger.Lazy
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -36,9 +37,9 @@ class AppUpdateRepoImpl @Inject constructor(
     override suspend fun fetchPolicy(): AppUpdatePolicy? = remoteConfigRepo.fetchAppUpdateConfig()
         ?.toUpdatePolicy(currentVersionCode = BuildConfig.VERSION_CODE, includeAlpha = BuildConfig.ALPHA_BUILD)
 
-    override suspend fun findUpdate(policy: AppUpdatePolicy): AvailableUpdate? = when (source) {
+    override suspend fun findUpdate(policy: AppUpdatePolicy): UpdateCheck = when (source) {
         UpdateSource.PLAY_STORE -> playInstaller.get().findUpdate()
-        UpdateSource.GITHUB -> AvailableUpdate(versionCode = policy.latestVersionCode)
+        UpdateSource.GITHUB -> UpdateCheck.Available(update = AvailableUpdate(versionCode = policy.latestVersionCode))
     }
 
     override suspend fun startUpdate(immediate: Boolean): Boolean =

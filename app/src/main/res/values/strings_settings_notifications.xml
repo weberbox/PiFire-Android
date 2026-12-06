@@ -106,5 +106,4 @@
     <string name="settings_app_push_empty_title">No Phones Registered</string>
     <string name="settings_app_push_empty_summary">Phones register when they connect to this grill with the PiFire app</string>
     <string name="settings_app_push_delete_message">Remove %1$s? It stops getting push notifications from this grill until the app registers it again.</string>
-    <string name="settings_app_push_deleted">Phone removed</string>
 </resources>

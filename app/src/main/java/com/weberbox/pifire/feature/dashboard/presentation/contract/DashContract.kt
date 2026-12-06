@@ -61,7 +61,9 @@ class DashContract {
     sealed class Effect : ViewSideEffect {
         data object HideHoldTempToolTip : Effect()
         data object ShowStartupHoldDialog : Effect()
-        data class Notification(val text: UiText, val error: Boolean) : Effect()
+
+        /** [isToast]: a short confirmation of what the user just did (see `UiMessage`). */
+        data class Notification(val text: UiText, val error: Boolean, val isToast: Boolean = false) : Effect()
 
         sealed class Navigation : Effect() {
             data class NavRoute(
