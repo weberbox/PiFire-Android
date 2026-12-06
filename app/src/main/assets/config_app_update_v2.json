@@ -1,7 +1,7 @@
 {
   "stable": {
-    "latestVersionCode": 3040300,
+    "latestVersionCode": 3040400,
     "minVersionCode": 3030100,
-    "message": "More reliable update and feature checks when offline or Firebase can't be reached, dependency updates"
+    "message": "Messages show above sheets and dialogs, quick confirmations as toasts, Bugfix Smart Start temperature limit on Celsius servers"
   }
 }

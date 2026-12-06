@@ -4,6 +4,7 @@ import app.cash.turbine.test
 import com.weberbox.pifire.feature.update.data.model.AppUpdatePolicy
 import com.weberbox.pifire.feature.update.data.model.AvailableUpdate
 import com.weberbox.pifire.feature.update.data.model.InstallProgress
+import com.weberbox.pifire.feature.update.data.model.UpdateCheck
 import com.weberbox.pifire.feature.update.data.model.UpdateSource
 import com.weberbox.pifire.feature.update.data.repo.AppUpdateRepo
 import com.weberbox.pifire.feature.update.presentation.contract.AppUpdateContract
@@ -37,10 +38,17 @@ class AppUpdateViewModelTest {
 
     private fun viewModel() = AppUpdateViewModel(appUpdateRepo = repo)
 
-    private fun givenPolicy(isRequired: Boolean, update: AvailableUpdate? = AvailableUpdate(versionCode = 120)) {
-        val policy = AppUpdatePolicy(latestVersionCode = 120, isRequired = isRequired, message = "Notes")
+    private fun givenPolicy(
+        isRequired: Boolean,
+        updateCheck: UpdateCheck = UpdateCheck.Available(update = AvailableUpdate(versionCode = 120)),
+    ) {
+        val policy = AppUpdatePolicy(
+            latestVersionCode = 120,
+            requiredVersionCode = if (isRequired) 120 else null,
+            message = "Notes",
+        )
         coEvery { repo.fetchPolicy() } returns policy
-        coEvery { repo.findUpdate(policy) } returns update
+        coEvery { repo.findUpdate(policy) } returns updateCheck
     }
 
     @Test
@@ -73,6 +81,38 @@ class AppUpdateViewModelTest {
         val state = viewModel().viewState.value
         assertTrue(state.isRequired)
         assertNull(state.sheet)
+    }
+
+    @Test
+    fun `a required update Play doesn't offer yet doesn't block`() = runTest {
+        givenPolicy(isRequired = true, updateCheck = UpdateCheck.NoneYet)
+        val state = viewModel().viewState.value
+        assertFalse(state.isRequired)
+        assertNull(state.sheet)
+    }
+
+    @Test
+    fun `an update below the required version is offered without blocking`() = runTest {
+        givenPolicy(isRequired = true, updateCheck = UpdateCheck.Available(update = AvailableUpdate(versionCode = 110)))
+        val state = viewModel().viewState.value
+        assertFalse(state.isRequired)
+        assertEquals(UpdateSheet.OFFER, state.sheet)
+    }
+
+    @Test
+    fun `a required update blocks when Play can't be asked`() = runTest {
+        givenPolicy(isRequired = true, updateCheck = UpdateCheck.Unknown)
+        assertTrue(viewModel().viewState.value.isRequired)
+    }
+
+    @Test
+    fun `a pending required update blocks once Play offers it`() = runTest {
+        givenPolicy(isRequired = true, updateCheck = UpdateCheck.NoneYet)
+        val viewModel = viewModel()
+        assertFalse(viewModel.viewState.value.isRequired)
+        givenPolicy(isRequired = true)
+        viewModel.setEvent(AppUpdateContract.Event.OnAppResumed)
+        assertTrue(viewModel.viewState.value.isRequired)
     }
 
     @Test

@@ -14,8 +14,11 @@ enum class UpdateSource {
 /** What Remote Config says about versions newer than this one. */
 data class AppUpdatePolicy(
     val latestVersionCode: Int,
-    /** This version is below the minimum Remote Config allows: the app is blocked until it updates. */
-    val isRequired: Boolean,
+    /**
+     * The lowest version Remote Config allows, when this version is below it; null when this
+     * version may keep running. The app is blocked once an update reaching it can be installed.
+     */
+    val requiredVersionCode: Int?,
     /** Release notes of the latest version, from Remote Config. */
     val message: String?,
 )
@@ -28,6 +31,17 @@ data class AvailableUpdate(
     /** Google Play: an immediate update was started and interrupted; it should be resumed. */
     val isInProgress: Boolean = false,
 )
+
+/** What the update source answered for this install. */
+sealed interface UpdateCheck {
+    data class Available(val update: AvailableUpdate) : UpdateCheck
+
+    /** The source has nothing newer for this install yet (e.g. a release still in Play review). */
+    data object NoneYet : UpdateCheck
+
+    /** The source couldn't be asked (no Google Play, or an install that didn't come from Play). */
+    data object Unknown : UpdateCheck
+}
 
 /** An update started from the app (Google Play only; GitHub updates happen in the browser). */
 sealed interface InstallProgress {

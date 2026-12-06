@@ -4,9 +4,11 @@ import android.content.res.Configuration
 import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
@@ -39,6 +41,7 @@ import com.composables.core.Sheet
 import com.composables.core.SheetDetent
 import com.composables.core.rememberModalBottomSheetState
 import com.composeunstyled.LocalModalWindow
+import com.weberbox.pifire.core.ui.components.message.OverlayMessageHost
 import com.weberbox.pifire.core.ui.theme.PiFireTheme
 import com.weberbox.pifire.core.ui.theme.size
 import com.weberbox.pifire.core.ui.theme.spacing
@@ -108,6 +111,13 @@ fun BottomSheet(
                         .height(MaterialTheme.size.extraSmall),
                 )
                 content()
+            }
+        }
+        // Messages draw above the sheet while it's open; once it starts closing they go back to the
+        // screen below.
+        if (sheetState.targetDetent != SheetDetent.Hidden) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                OverlayMessageHost(modifier = Modifier.align(Alignment.TopCenter))
             }
         }
     }

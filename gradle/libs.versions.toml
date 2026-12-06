@@ -42,6 +42,7 @@ mockk = "1.14.13"
 turbine = "1.2.1"
 konsist = "0.18.1"
 spotless = "8.12.0"
+playPublisher = "4.1.2"
 ktlint = "1.8.0"
 
 [libraries]
@@ -113,3 +114,4 @@ kotlin-parcelize = { id = "kotlin-parcelize" }
 sentry-android-gradle = { id = "io.sentry.android.gradle", version.ref = "sentryGradle" }
 kotlin-android-ksp = { id = "com.google.devtools.ksp", version.ref = "kspVersion" }
 android-dagger-hilt = { id = "com.google.dagger.hilt.android", version.ref = "daggerHilt" }
+play-publisher = { id = "com.github.triplet.play", version.ref = "playPublisher" }

@@ -3,6 +3,7 @@ package com.weberbox.pifire.feature.update.presentation.screen
 import androidx.lifecycle.viewModelScope
 import com.weberbox.pifire.core.ui.base.BaseViewModel
 import com.weberbox.pifire.feature.update.data.model.InstallProgress
+import com.weberbox.pifire.feature.update.data.model.UpdateCheck
 import com.weberbox.pifire.feature.update.data.model.UpdateSource
 import com.weberbox.pifire.feature.update.data.repo.AppUpdateRepo
 import com.weberbox.pifire.feature.update.presentation.contract.AppUpdateContract
@@ -19,8 +20,8 @@ import kotlin.time.TimeSource
 
 /**
  * App updates over the whole app (MainActivity). Checks Remote Config on start and when the app
- * comes back after a while. A required update blocks the app; otherwise a newer version is
- * offered in a sheet.
+ * comes back after a while. A required update blocks the app once one reaching the required
+ * version can be installed; otherwise a newer version is offered in a sheet.
  */
 @HiltViewModel
 class AppUpdateViewModel @Inject constructor(
@@ -30,6 +31,9 @@ class AppUpdateViewModel @Inject constructor(
 
     /** When the last check finished; null before the first. */
     private var lastCheck: TimeMark? = null
+
+    /** Remote Config requires a version Google Play doesn't offer yet; checked on every resume. */
+    private var isRequiredPending = false
 
     init {
         setState { copy(source = appUpdateRepo.source) }
@@ -43,7 +47,7 @@ class AppUpdateViewModel @Inject constructor(
         when (event) {
             is AppUpdateContract.Event.OnAppResumed -> {
                 val isDue = lastCheck?.let { it.elapsedNow() > RECHECK_INTERVAL } ?: true
-                if (viewState.value.isRequired || isDue) check()
+                if (viewState.value.isRequired || isRequiredPending || isDue) check()
             }
 
             is AppUpdateContract.Event.OnUpdateClicked -> {
@@ -75,8 +79,10 @@ class AppUpdateViewModel @Inject constructor(
             setState { copy(isChecking = true) }
             val policy = appUpdateRepo.fetchPolicy()
             lastCheck = TimeSource.Monotonic.markNow()
-            val update = policy?.let { appUpdateRepo.findUpdate(policy = it) }
-            val isRequired = policy?.isRequired == true
+            val updateCheck = policy?.let { appUpdateRepo.findUpdate(policy = it) }
+            val update = (updateCheck as? UpdateCheck.Available)?.update
+            val isRequired = isBlocking(requiredVersionCode = policy?.requiredVersionCode, updateCheck = updateCheck)
+            isRequiredPending = policy?.requiredVersionCode != null && !isRequired
             val isOffered = !isRequired && update != null && !appUpdateRepo.isSnoozed(versionCode = update.versionCode)
             setState {
                 copy(
@@ -161,5 +167,20 @@ class AppUpdateViewModel @Inject constructor(
     private companion object {
         /** How often coming back to the app checks again (a required update checks every time). */
         val RECHECK_INTERVAL = 30.minutes
+
+        /**
+         * Blocks only when the required version can be installed now: Remote Config can be ahead
+         * of Play (a release still in review), and blocking for an update Play doesn't offer, or
+         * one below the requirement, would leave the user stuck. When Play can't be asked at all,
+         * it still blocks, so forced updates reach installs without Play.
+         */
+        fun isBlocking(requiredVersionCode: Int?, updateCheck: UpdateCheck?): Boolean {
+            if (requiredVersionCode == null) return false
+            return when (updateCheck) {
+                is UpdateCheck.Available -> updateCheck.update.versionCode >= requiredVersionCode
+                UpdateCheck.NoneYet -> false
+                UpdateCheck.Unknown, null -> true
+            }
+        }
     }
 }

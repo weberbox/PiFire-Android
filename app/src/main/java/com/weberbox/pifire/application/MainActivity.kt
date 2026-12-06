@@ -14,6 +14,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -26,6 +27,7 @@ import com.weberbox.pifire.core.constants.AppConfig
 import com.weberbox.pifire.core.ui.base.SIDE_EFFECTS_KEY
 import com.weberbox.pifire.core.ui.components.AppSnackbarHost
 import com.weberbox.pifire.core.ui.components.EventAlertDialog
+import com.weberbox.pifire.core.ui.components.message.LocalMessageHostState
 import com.weberbox.pifire.core.ui.components.message.MessageHost
 import com.weberbox.pifire.core.ui.components.message.MessageHostOwner
 import com.weberbox.pifire.core.ui.components.message.MessageHostState
@@ -106,23 +108,26 @@ class MainActivity : AppCompatActivity(), MessageHostOwner {
             dynamicColor = state.dynamicColor,
             featureSupport = state.featureSupport,
         ) {
-            Scaffold(
-                snackbarHost = {
-                    AppSnackbarHost(snackbarHostState = snackbarHostState)
-                },
-            ) {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    EventAlertDialog(eventDialogState = eventDialog)
-                    RootNavGraph(
-                        navController = navController,
-                    )
-                    // After the nav graph, so a required update covers it.
-                    AppUpdateScreenDest()
-                    // Last, so messages draw over the nav graph and the update screen.
-                    MessageHost(
-                        state = messageHost,
-                        modifier = Modifier.align(Alignment.TopCenter),
-                    )
+            // Sheets and dialogs show messages in their own windows (OverlayMessageHost).
+            CompositionLocalProvider(LocalMessageHostState provides messageHost) {
+                Scaffold(
+                    snackbarHost = {
+                        AppSnackbarHost(snackbarHostState = snackbarHostState)
+                    },
+                ) {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        EventAlertDialog(eventDialogState = eventDialog)
+                        RootNavGraph(
+                            navController = navController,
+                        )
+                        // After the nav graph, so a required update covers it.
+                        AppUpdateScreenDest()
+                        // Last, so messages draw over the nav graph.
+                        MessageHost(
+                            state = messageHost,
+                            modifier = Modifier.align(Alignment.TopCenter),
+                        )
+                    }
                 }
             }
         }

@@ -518,7 +518,7 @@ private fun HandleSideEffects(
                 is DashContract.Effect.Notification -> {
                     if (isVisibleOnScreen) {
                         activity?.showMessage(
-                            message = UiMessage.of(text = effect.text, isError = effect.error),
+                            message = UiMessage.of(text = effect.text, isError = effect.error, isToast = effect.isToast),
                         )
                     }
                 }

@@ -31,7 +31,8 @@ class AdminContract {
     ) : ViewState
 
     sealed class Effect : ViewSideEffect {
-        data class Notification(val text: UiText, val error: Boolean) : Effect()
+        /** [isToast]: a short confirmation of what the user just did (see `UiMessage`). */
+        data class Notification(val text: UiText, val error: Boolean, val isToast: Boolean = false) : Effect()
 
         sealed class Navigation : Effect() {
             data object Back : Navigation()

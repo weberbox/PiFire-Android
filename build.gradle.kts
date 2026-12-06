@@ -19,6 +19,7 @@ plugins {
     alias(libs.plugins.compose.compiler) apply false
     alias(libs.plugins.kotlin.android.ksp) apply false
     alias(libs.plugins.android.dagger.hilt) apply false
+    alias(libs.plugins.play.publisher) apply false
     alias(libs.plugins.spotless)
 }
 

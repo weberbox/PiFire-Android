@@ -5,6 +5,8 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.res.Configuration
 import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -13,6 +15,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -24,6 +28,7 @@ import com.composables.core.rememberModalBottomSheetState
 import com.weberbox.pifire.R
 import com.weberbox.pifire.core.constants.Constants
 import com.weberbox.pifire.core.ui.base.SIDE_EFFECTS_KEY
+import com.weberbox.pifire.core.ui.components.message.OverlayMessageHost
 import com.weberbox.pifire.core.ui.components.sheets.BottomSheet
 import com.weberbox.pifire.core.ui.theme.PiFireTheme
 import com.weberbox.pifire.core.ui.util.UiMessage
@@ -78,10 +83,14 @@ private fun AppUpdateScreen(
                 decorFitsSystemWindows = false,
             ),
         ) {
-            AppUpdateScreenContent(
-                state = state,
-                onEventSent = onEventSent,
-            )
+            Box(modifier = Modifier.fillMaxSize()) {
+                AppUpdateScreenContent(
+                    state = state,
+                    onEventSent = onEventSent,
+                )
+                // The dialog covers the activity, so its messages (e.g. no browser) show here.
+                OverlayMessageHost(modifier = Modifier.align(Alignment.TopCenter))
+            }
         }
     }
 

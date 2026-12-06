@@ -23,7 +23,10 @@ class AppUpdateContract {
     }
 
     data class State(
-        /** A required release is newer than this version: the app is blocked until it updates. */
+        /**
+         * The app is blocked until it updates: this version is below the minimum and an update
+         * reaching it can be installed (or Google Play can't be asked).
+         */
         val isRequired: Boolean = false,
         /** What this install can update to; null when there's nothing (or Play doesn't offer it yet). */
         val update: AvailableUpdate? = null,

@@ -20,6 +20,7 @@ import com.weberbox.pifire.R
 import com.weberbox.pifire.core.ui.util.UiText
 import com.weberbox.pifire.feature.update.data.model.AvailableUpdate
 import com.weberbox.pifire.feature.update.data.model.InstallProgress
+import com.weberbox.pifire.feature.update.data.model.UpdateCheck
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -81,21 +82,35 @@ class PlayAppInstaller @Inject constructor(
         )
     }
 
-    suspend fun findUpdate(): AvailableUpdate? {
-        val info = appUpdateInfo() ?: return null
+    /**
+     * [UpdateCheck.NoneYet] only when Play answered that it has nothing newer; a failed check
+     * (no Play, or an install that didn't come from Play) is [UpdateCheck.Unknown].
+     */
+    suspend fun findUpdate(): UpdateCheck {
+        val info = appUpdateInfo() ?: return UpdateCheck.Unknown
         // Downloaded while the app was closed: it only needs the restart.
         if (info.installStatus() == InstallStatus.DOWNLOADED) _progress.value = InstallProgress.Downloaded
-        val availability = info.updateAvailability()
-        if (availability != UpdateAvailability.UPDATE_AVAILABLE &&
-            availability != UpdateAvailability.DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS
-        ) {
-            return null
+        return when (val availability = info.updateAvailability()) {
+            UpdateAvailability.UPDATE_AVAILABLE,
+            UpdateAvailability.DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS,
+            -> {
+                UpdateCheck.Available(
+                    update = AvailableUpdate(
+                        versionCode = info.availableVersionCode(),
+                        sizeBytes = info.totalBytesToDownload().takeIf { it > 0 },
+                        isInProgress = availability == UpdateAvailability.DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS,
+                    ),
+                )
+            }
+
+            UpdateAvailability.UPDATE_NOT_AVAILABLE -> {
+                UpdateCheck.NoneYet
+            }
+
+            else -> {
+                UpdateCheck.Unknown
+            }
         }
-        return AvailableUpdate(
-            versionCode = info.availableVersionCode(),
-            sizeBytes = info.totalBytesToDownload().takeIf { it > 0 },
-            isInProgress = availability == UpdateAvailability.DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS,
-        )
     }
 
     /**

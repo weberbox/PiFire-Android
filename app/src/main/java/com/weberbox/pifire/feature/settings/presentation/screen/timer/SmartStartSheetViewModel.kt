@@ -147,185 +147,59 @@ class SmartStartSheetViewModel : ViewModel() {
     }
 
     fun validateTemp(temp: String) {
-        if (temp.isBlank()) {
-            setState {
-                copy(
-                    tempInput = FieldInput(
-                        value = temp,
-                        hasInteracted = true,
-                    ),
-                    tempError = ErrorStatus(
-                        isError = true,
-                        errorMsg = UiText(R.string.error_text_blank),
-                    ),
-                )
-            }
-            return
-        }
-        try {
-            val number = temp.toInt()
-            if (number < (
-                    _smartStartSheetState.value.minTemp
-                        ?: _smartStartSheetState.value.setTemp
-                    )
-            ) {
-                setState {
-                    copy(
-                        tempInput = FieldInput(
-                            value = temp,
-                            hasInteracted = true,
-                        ),
-                        tempError = ErrorStatus(
-                            isError = true,
-                            errorMsg = UiText(
-                                R.string.settings_min_error,
-                                uiTextArgsOf(DecimalFormat("0.##").format(minTemp ?: setTemp)),
-                            ),
-                        ),
-                    )
-                }
-                return
-            } else if (number > (_smartStartSheetState.value.maxTemp ?: 600)) {
-                setState {
-                    copy(
-                        tempInput = FieldInput(
-                            value = temp,
-                            hasInteracted = true,
-                        ),
-                        tempError = ErrorStatus(
-                            isError = true,
-                            errorMsg = UiText(
-                                R.string.settings_max_error,
-                                uiTextArgsOf(
-                                    DecimalFormat("0.##").format(maxTemp ?: getMaxProbeTemp()),
-                                ),
-                            ),
-                        ),
-                    )
-                }
-                return
-            }
-        } catch (_: NumberFormatException) {
-            setState {
-                copy(
-                    tempInput = FieldInput(
-                        value = temp,
-                        hasInteracted = true,
-                    ),
-                    tempError = ErrorStatus(
-                        isError = true,
-                        errorMsg = UiText(R.string.settings_number_error),
-                    ),
-                )
-            }
-            return
+        val state = _smartStartSheetState.value
+        val minimum = state.minTemp ?: state.setTemp
+        // The last range has no upper neighbor, so the server's probe maximum (in its units) caps it.
+        val maximum = state.maxTemp ?: getMaxProbeTemp()
+        val number = temp.toIntOrNull()
+        val error = numberError(value = temp) ?: when {
+            number == null -> null
+
+            number < minimum -> UiText(
+                R.string.settings_min_error,
+                uiTextArgsOf(DecimalFormat("0.##").format(minimum)),
+            )
+
+            number > maximum -> UiText(
+                R.string.settings_max_error,
+                uiTextArgsOf(DecimalFormat("0.##").format(maximum)),
+            )
+
+            else -> null
         }
         setState {
             copy(
-                tempInput = FieldInput(
-                    value = temp,
-                    hasInteracted = true,
-                ),
-                tempError = ErrorStatus(
-                    isError = false,
-                    errorMsg = null,
-                ),
+                tempInput = FieldInput(value = temp, hasInteracted = true),
+                tempError = ErrorStatus(isError = error != null, errorMsg = error),
             )
         }
     }
 
     fun validateStartUp(startUp: String) {
-        if (startUp.isBlank()) {
-            setState {
-                copy(
-                    startUpInput = FieldInput(
-                        value = startUp,
-                        hasInteracted = true,
-                    ),
-                    startUpError = ErrorStatus(
-                        isError = true,
-                        errorMsg = UiText(R.string.error_text_blank),
-                    ),
-                )
-            }
-            return
-        }
-        try {
-            startUp.toInt()
-        } catch (_: NumberFormatException) {
-            setState {
-                copy(
-                    startUpInput = FieldInput(
-                        value = startUp,
-                        hasInteracted = true,
-                    ),
-                    startUpError = ErrorStatus(
-                        isError = true,
-                        errorMsg = UiText(R.string.settings_number_error),
-                    ),
-                )
-            }
-            return
-        }
+        val error = numberError(value = startUp)
         setState {
             copy(
-                startUpInput = FieldInput(
-                    value = startUp,
-                    hasInteracted = true,
-                ),
-                startUpError = ErrorStatus(
-                    isError = false,
-                    errorMsg = null,
-                ),
+                startUpInput = FieldInput(value = startUp, hasInteracted = true),
+                startUpError = ErrorStatus(isError = error != null, errorMsg = error),
             )
         }
     }
 
     fun validateAugerOn(augerOn: String) {
-        if (augerOn.isBlank()) {
-            setState {
-                copy(
-                    augerOnInput = FieldInput(
-                        value = augerOn,
-                        hasInteracted = true,
-                    ),
-                    augerOnError = ErrorStatus(
-                        isError = true,
-                        errorMsg = UiText(R.string.error_text_blank),
-                    ),
-                )
-            }
-            return
-        }
-        try {
-            augerOn.toInt()
-        } catch (_: NumberFormatException) {
-            setState {
-                copy(
-                    augerOnInput = FieldInput(
-                        value = augerOn,
-                        hasInteracted = true,
-                    ),
-                    augerOnError = ErrorStatus(
-                        isError = true,
-                        errorMsg = UiText(R.string.settings_number_error),
-                    ),
-                )
-            }
-            return
-        }
+        val error = numberError(value = augerOn)
         setState {
             copy(
-                augerOnInput = FieldInput(
-                    value = augerOn,
-                    hasInteracted = true,
-                ),
-                augerOnError = ErrorStatus(
-                    isError = false,
-                    errorMsg = null,
-                ),
+                augerOnInput = FieldInput(value = augerOn, hasInteracted = true),
+                augerOnError = ErrorStatus(isError = error != null, errorMsg = error),
             )
         }
+    }
+
+    /** Null when [value] is a whole number. */
+    private fun numberError(value: String): UiText? = when {
+        value.isBlank() -> UiText(R.string.error_text_blank)
+        value.toIntOrNull() == null -> UiText(R.string.settings_number_error)
+        else -> null
     }
 
     private fun getMaxProbeTemp(): Int {

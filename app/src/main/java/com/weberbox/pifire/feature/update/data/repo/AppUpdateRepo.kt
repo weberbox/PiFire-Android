@@ -1,8 +1,8 @@
 package com.weberbox.pifire.feature.update.data.repo
 
 import com.weberbox.pifire.feature.update.data.model.AppUpdatePolicy
-import com.weberbox.pifire.feature.update.data.model.AvailableUpdate
 import com.weberbox.pifire.feature.update.data.model.InstallProgress
+import com.weberbox.pifire.feature.update.data.model.UpdateCheck
 import com.weberbox.pifire.feature.update.data.model.UpdateSource
 import kotlinx.coroutines.flow.StateFlow
 
@@ -17,7 +17,7 @@ interface AppUpdateRepo {
     suspend fun fetchPolicy(): AppUpdatePolicy?
 
     /** Google Play: what Play offers this device. GitHub: the latest version in [policy]. */
-    suspend fun findUpdate(policy: AppUpdatePolicy): AvailableUpdate?
+    suspend fun findUpdate(policy: AppUpdatePolicy): UpdateCheck
 
     /** Google Play only; false when Play couldn't start it. */
     suspend fun startUpdate(immediate: Boolean): Boolean

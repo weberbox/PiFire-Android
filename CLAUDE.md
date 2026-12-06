@@ -167,9 +167,11 @@ navigation/                 # NavRoutes, NavTypes, RootNavGraph, NavHostUtils
 - If a fetch or decode fails, fall back to the bundled defaults, never crash or block the UI.
   Fetch once per need, not on every state emission.
 - Updates live in `feature/update` (`AppUpdateRepo`, `AppUpdateViewModel`, `AppUpdateScreenDest`
-  over the nav graph in `MainActivity`). An installed version below `minVersionCode` is blocked;
-  otherwise the latest one is offered in a sheet ("Later" snoozes that version a
-  day). `playstore` installs through Play in-app updates (`PlayAppInstaller`); `github` opens the
+  over the nav graph in `MainActivity`). An installed version below `minVersionCode` is blocked
+  once an update reaching it can be installed: `playstore` waits until Play offers it (a release
+  in review doesn't block anyone; Play unreachable still blocks), so the config can be published
+  before Play approves. Otherwise the latest one is offered in a sheet ("Later" snoozes that
+  version a day). `playstore` installs through Play in-app updates (`PlayAppInstaller`); `github` opens the
   GitHub release link.
 
 ## Core rules
@@ -277,14 +279,21 @@ Other screen rules:
 - Before opening a PR to `master`, update the bundled assets in `app/src/main/assets/` as the
   release needs: `changelog.json` (always), `config_app_update_v2.json` (always: latest version
   and message), `config_server_support_v2.json` and `config_feature_support.json` (when the release
-  changes them). Keep the Remote Config console
-  in sync and list the console changes under `Remote Config:` in the PR.
-- A merge to `master` with a new version runs `.github/workflows/release.yml`: it builds the signed
-  `github` release APK and drafts the GitHub release, with notes made from the current
-  `changelog.json` entry by `.github/scripts/release_notes.py`, which fails if that entry isn't the
-  build's version. The user publishes the draft. Test workflow changes on `development` first with
-  `gh workflow run release.yml --ref development -f dry_run=true` (builds and verifies, creates no
-  release), and send them to `master` in one PR.
+  changes them). The release workflow publishes `config_app_update_v2.json` to Remote Config; keep
+  the console in sync for the other keys and list console changes under `Remote Config:` in the PR.
+- A merge to `master` with a new version runs `.github/workflows/release.yml`: it uploads the
+  signed `playstore` AAB to Play's open testing track (Gradle Play Publisher; live once review
+  passes), publishes the GitHub release with the signed `github` APK, then publishes
+  `config_app_update_v2.json` to Remote Config (`.github/scripts/push_remote_config.py`). Notes come
+  from the current `changelog.json` entry via `.github/scripts/release_notes.py` (`--play` for
+  Play's "What's new"), which fails if that entry isn't the build's version. A raised
+  `minVersionCode` that could block app versions before 3.4.4 early is held back: run
+  `remote-config.yml` once the release is live on Play. Test workflow changes on `development`
+  first with `gh workflow run release.yml --ref development -f dry_run=true` (builds and verifies
+  both artifacts, validates the Remote Config change, publishes nothing), and send them to
+  `master` in one PR. A dry run fails at "Release notes" unless the `changelog.json` current entry
+  matches the app version (`vMajor`/`vMinor`/`vPatch`): bump the version and add its changelog
+  entry (and `config_app_update_v2.json`) in the same commit, before pushing for a dry run.
 - Message style: a one-line summary, then sections (e.g. `Dashboard`, `Settings`, `Setup`,
   `Under the hood`) of short `- ` bullets describing user-visible effect. Note Remote Config
   changes that must be made in the Firebase console under `Remote Config:`.

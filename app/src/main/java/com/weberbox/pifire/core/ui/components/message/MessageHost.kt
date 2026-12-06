@@ -22,12 +22,14 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -47,15 +49,45 @@ private val ErrorDuration = 4.seconds
 private val DismissDragDistance = 48.dp
 private const val DISMISS_FLING_VELOCITY = -1000f
 
+/** The activity's [MessageHostState], for the hosts sheets and dialogs place in their windows. */
+val LocalMessageHostState = staticCompositionLocalOf<MessageHostState?> { null }
+
 /**
- * Shows [state]'s message as a [MessageCard] floating below the status bar. Place it last in a
- * full-screen `Box`, aligned to the top, so it draws over the content without moving it.
+ * The activity's host: shows [state]'s message as a [MessageCard] floating below the status bar.
+ * Place it last in a full-screen `Box`, aligned to the top, so it draws over the content without
+ * moving it. It steps aside while a sheet or dialog shows an [OverlayMessageHost].
  */
 @Composable
 fun MessageHost(
     state: MessageHostState,
     modifier: Modifier = Modifier,
 ) {
+    MessageHostContent(state = state, isOverlay = false, modifier = modifier)
+}
+
+/**
+ * A host for a sheet or dialog window, which draws above the activity's host: messages raised
+ * while it's open show on top of it instead of behind it. Place it only while the window is open,
+ * last in its content.
+ */
+@Composable
+fun OverlayMessageHost(modifier: Modifier = Modifier) {
+    val state = LocalMessageHostState.current ?: return
+    MessageHostContent(state = state, isOverlay = true, modifier = modifier)
+}
+
+@Composable
+private fun MessageHostContent(
+    state: MessageHostState,
+    isOverlay: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val host = remember { Any() }
+    DisposableEffect(state, host) {
+        state.addHost(host = host, onTop = isOverlay)
+        onDispose { state.removeHost(host = host) }
+    }
+    if (!state.isTopHost(host = host)) return
     AnimatedContent(
         targetState = state.current,
         modifier = modifier,

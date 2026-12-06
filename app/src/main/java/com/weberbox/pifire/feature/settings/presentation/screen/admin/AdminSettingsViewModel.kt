@@ -152,6 +152,7 @@ class AdminSettingsViewModel @Inject constructor(
                     AdminContract.Effect.Notification(
                         text = UiText(R.string.alerter_admin_action_completed),
                         error = false,
+                        isToast = true,
                     )
                 }
             }
