@@ -41,6 +41,8 @@ before acting on it, and delete it once it's done.
   screen's "Alerts on This Phone" switch, stored in `PushRegistration.serverChoices`); servers
   without a choice follow the old OneSignal consent. Declining removes this phone from that
   server only and never turns off the server-wide `mobile_push` switch, which other phones use.
+- [build] Kotlin stays on 2.4.x: Hilt 2.61's `hiltJavaCompile` fails on Kotlin 2.5.0 class
+  metadata ("maximum supported version is 2.4.0"). Move to 2.5 once a Dagger release supports it.
 
 ## v2 API and push plan (PiFire + app)
 Replaces OneSignal v1 push (details in `docs/PUSH.md`) and the Socket.IO transport. PiFire is
@@ -89,6 +91,17 @@ built in full on a fork branch and submitted as one PR; only this app uses `sock
     3030200) know to update from the Play Store.
   - Remove `socket_io.py` in the PR only if the forced update has been live a few weeks;
     otherwise keep it one more PiFire release.
+  - Fork / modified-install detection: forks and locally edited servers cause errors we don't
+    support, and their version strings usually match upstream. PiFire already reads the git
+    remote (`updater.get_remote_url()`), but shows it only on the HTML `/update` page; no socket
+    or API call returns it. Add to `hello`: `remote` as `owner/repo` derived on the server (a raw
+    origin URL can hold a token; never send or log it), `branch` (so upstream dev branches aren't
+    flagged), and a local-changes flag (`git status --porcelain` non-empty or commits ahead of
+    origin, which catches an upstream clone edited on the Pi). App side: compare to
+    `nebhead/PiFire`, tag Sentry events (known-upstream true/false) and filter or drop the rest,
+    and show an "unrecognized server build, unsupported" notice without blocking. Missing fields
+    (older servers) mean unknown, not fork. Not proof (origin can be set to upstream), just a
+    signal.
 - Upstream, separate from the PR: the web UI's recipe delete (`blueprints/recipes/routes.py`)
   passes the client's file name to `os.system(f'rm ...')` (shell injection from anything on the
   LAN). The PR fixes the mobile copy only (`_recipe_path` in `app_data.py`).

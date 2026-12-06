@@ -1,9 +1,25 @@
 {
   "changelog": [
     {
-      "version": "3.4.2",
+      "version": "3.4.3",
       "date": "",
       "current": true,
+      "isAlpha": false,
+      "logs": [
+        {
+          "type": "imp",
+          "text": "More reliable update and feature checks when the phone is offline or Firebase can't be reached"
+        },
+        {
+          "type": "imp",
+          "text": "Update various dependencies"
+        }
+      ]
+    },
+    {
+      "version": "3.4.2",
+      "date": "",
+      "current": false,
       "isAlpha": false,
       "logs": [
         {

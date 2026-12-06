@@ -1,6 +1,11 @@
 # Drafts a GitHub release with the signed github-flavor APK when a new version lands on master.
 # Publish the draft by hand. Pushes whose version already has a release (or draft) are skipped.
 #
+# To test a change to this workflow before it reaches master, run it on another branch as a dry run:
+#   gh workflow run release.yml --ref development -f dry_run=true
+# A dry run builds, signs and verifies the APK and writes the notes to the run summary, but creates
+# no release, even if one already exists for the version.
+#
 # Repository secrets (Settings > Secrets and variables > Actions):
 #   KEYSTORE_BASE64             release keystore, base64-encoded
 #   KEYSTORE_PASSWORD           store password
@@ -15,6 +20,11 @@ on:
   push:
     branches: [master]
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Build and verify only; don't create a release
+        type: boolean
+        default: true
 
 permissions:
   contents: write
@@ -49,7 +59,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: v${{ steps.version.outputs.version }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
         run: |
+          if [ "$DRY_RUN" = "true" ]; then
+            echo "Dry run: building $TAG without creating a release"
+            echo "dry_run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$GITHUB_REF" != "refs/heads/master" ]; then
+            echo "::error::Releases are only created from master; run other branches with dry_run"
+            exit 1
+          fi
           # Lists drafts too, so a second push before publishing doesn't create another draft.
           if gh release list --limit 100 --json tagName --jq '.[].tagName' | grep -qx "$TAG" \
             || git rev-parse -q --verify "refs/tags/$TAG" > /dev/null; then
@@ -121,20 +141,69 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
         if: steps.check.outputs.skip != 'true'
 
+      - name: Read Gradle distribution
+        if: steps.check.outputs.skip != 'true'
+        id: gradle
+        run: |
+          props=gradle/wrapper/gradle-wrapper.properties
+          url=$(sed -n 's/^distributionUrl=//p' "$props")
+          sha=$(sed -n 's/^distributionSha256Sum=//p' "$props" | tr -d '[:space:]')
+          if [ -z "$url" ] || [ -z "$sha" ]; then
+            echo "::error::$props needs distributionUrl and distributionSha256Sum"
+            exit 1
+          fi
+          echo "zip=$(basename "$url")" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+      # Keeps the ~135 MB distribution between runs so a release doesn't depend on Gradle's servers.
+      - uses: actions/cache@v6
+        if: steps.check.outputs.skip != 'true'
+        with:
+          path: ~/gradle-dist
+          key: gradle-dist-${{ steps.gradle.outputs.zip }}-${{ steps.gradle.outputs.sha }}
+
       - name: Download Gradle
         if: steps.check.outputs.skip != 'true'
+        env:
+          ZIP: ${{ steps.gradle.outputs.zip }}
+          SHA: ${{ steps.gradle.outputs.sha }}
         run: |
-          # The Gradle distribution servers sometimes answer 504 or time out; retry before giving up.
-          for attempt in 1 2 3 4 5; do
-            ./gradlew --version && exit 0
-            echo "Gradle download failed (attempt $attempt), retrying in $((attempt * 30))s"
-            sleep $((attempt * 30))
-          done
-          exit 1
+          # services.gradle.org sometimes answers 504 for a long stretch, so try each official host
+          # with retries and accept only the checksum pinned in gradle-wrapper.properties.
+          mkdir -p ~/gradle-dist
+          file=~/gradle-dist/"$ZIP"
+          version=${ZIP#gradle-}
+          version=${version%-bin.zip}
+          verified() { [ -f "$file" ] && echo "$SHA  $file" | sha256sum --check --status; }
+          if ! verified; then
+            hosts=(
+              "https://github.com/gradle/gradle-distributions/releases/download/v$version/$ZIP"
+              "https://downloads.gradle.org/distributions/$ZIP"
+              "https://services.gradle.org/distributions/$ZIP"
+            )
+            for url in "${hosts[@]}"; do
+              echo "Downloading $url"
+              curl --fail --location --silent --show-error \
+                --connect-timeout 30 --max-time 600 \
+                --retry 4 --retry-delay 20 --retry-all-errors \
+                --output "$file" "$url" || true
+              verified && break
+              echo "Download from $url failed or didn't match the checksum"
+              rm -f "$file"
+            done
+          fi
+          if ! verified; then
+            echo "::error::Couldn't download $ZIP from any Gradle host"
+            exit 1
+          fi
+          unzip -q "$file" -d "$RUNNER_TEMP"
+          echo "GRADLE_BIN=$RUNNER_TEMP/gradle-$version/bin/gradle" >> "$GITHUB_ENV"
 
       - name: Build release APK
         if: steps.check.outputs.skip != 'true'
-        run: ./gradlew :app:assembleGithubRelease -PpropertiesFile="$RUNNER_TEMP/keystore.properties"
+        run: |
+          # Runs the verified distribution directly; the wrapper would download it again.
+          "$GRADLE_BIN" :app:assembleGithubRelease -PpropertiesFile="$RUNNER_TEMP/keystore.properties"
 
       - name: Verify signature
         if: steps.check.outputs.skip != 'true'
@@ -147,8 +216,30 @@ jobs:
           "$apksigner" verify "$apk"
           echo "path=$apk" >> "$GITHUB_OUTPUT"
 
+      - name: Dry run summary
+        if: steps.check.outputs.dry_run == 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          APK: ${{ steps.apk.outputs.path }}
+        run: |
+          apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
+          {
+            echo "## Dry run: v$VERSION, no release created"
+            echo
+            echo "**APK:** \`$(basename "$APK")\`, $(stat -c %s "$APK") bytes"
+            echo
+            echo "**Signing certificate:**"
+            echo '```'
+            "$apksigner" verify --print-certs "$APK" | grep -E "DN:|SHA-256"
+            echo '```'
+            echo
+            echo "**Release notes:**"
+            echo
+            cat "$RUNNER_TEMP/notes.md"
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Create draft release
-        if: steps.check.outputs.skip != 'true'
+        if: steps.check.outputs.skip != 'true' && steps.check.outputs.dry_run != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}

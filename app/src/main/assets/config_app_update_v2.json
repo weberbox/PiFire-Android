@@ -1,7 +1,7 @@
 {
   "stable": {
-    "latestVersionCode": 3040200,
+    "latestVersionCode": 3040300,
     "minVersionCode": 3030100,
-    "message": "Clear errors when a proxy or Cloudflare Access blocks PiFire, connection failure reasons when selecting a server, Bugfix back animation shrinking the screen"
+    "message": "More reliable update and feature checks when offline or Firebase can't be reached, dependency updates"
   }
 }
