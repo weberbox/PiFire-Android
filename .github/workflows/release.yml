@@ -242,7 +242,16 @@ jobs:
           apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
           "$apksigner" verify "$apk"
           aab=$(ls app/build/outputs/bundle/playstoreRelease/*.aab)
-          jarsigner -verify -strict "$aab"
+          # Not -strict: Android signing certificates are self-signed, which -strict calls an error.
+          # Unsigned or tampered entries still fail, and the key must be the APK's.
+          jarsigner -verify "$aab" | tee "$RUNNER_TEMP/aab-verify.txt"
+          grep -q "^jar verified" "$RUNNER_TEMP/aab-verify.txt"
+          apk_cert=$("$apksigner" verify --print-certs "$apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1)
+          aab_cert=$(keytool -printcert -jarfile "$aab" | sed -n 's/.*SHA256: //p' | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')
+          if [ -z "$apk_cert" ] || [ "$apk_cert" != "$aab_cert" ]; then
+            echo "::error::The AAB isn't signed with the APK's key"
+            exit 1
+          fi
           echo "apk=$apk" >> "$GITHUB_OUTPUT"
           echo "aab=$aab" >> "$GITHUB_OUTPUT"
 
