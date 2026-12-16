@@ -1,9 +1,25 @@
 {
   "changelog": [
     {
-      "version": "3.4.4",
+      "version": "3.4.5",
       "date": "",
       "current": true,
+      "isAlpha": false,
+      "logs": [
+        {
+          "type": "imp",
+          "text": "After moving to a new phone, the app now tells you which smokers need their logins and extra headers re-entered"
+        },
+        {
+          "type": "fix",
+          "text": "Bugfix a crash when tapping voice search on devices without speech recognition"
+        }
+      ]
+    },
+    {
+      "version": "3.4.4",
+      "date": "",
+      "current": false,
       "isAlpha": false,
       "logs": [
         {

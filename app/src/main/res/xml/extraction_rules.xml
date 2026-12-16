@@ -1,14 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 and higher. Encrypted data is useless without this device's keystore key, which
+     neither cloud backup nor device transfer moves, so it stays out (see LostKeyCleanup). -->
 <data-extraction-rules>
     <cloud-backup disableIfNoEncryptionCapabilities="false">
         <exclude
             domain="file"
             path="datastore/headers_data" />
         <exclude
+            domain="file"
+            path="datastore/push_registration_data" />
+        <exclude
             domain="sharedpref"
             path="com.google.android.gms.appid.xml" />
         <exclude
             domain="sharedpref"
-            path="FirebaseAppHeartBeat.xml"/>
+            path="FirebaseAppHeartBeat.xml" />
     </cloud-backup>
+    <device-transfer>
+        <exclude
+            domain="file"
+            path="datastore/headers_data" />
+        <exclude
+            domain="file"
+            path="datastore/push_registration_data" />
+        <exclude
+            domain="sharedpref"
+            path="com.google.android.gms.appid.xml" />
+        <exclude
+            domain="sharedpref"
+            path="FirebaseAppHeartBeat.xml" />
+    </device-transfer>
 </data-extraction-rules>

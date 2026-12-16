@@ -1,7 +1,7 @@
 {
   "stable": {
-    "latestVersionCode": 3040400,
+    "latestVersionCode": 3040500,
     "minVersionCode": 3030100,
-    "message": "Messages show above sheets and dialogs, quick confirmations as toasts, Bugfix Smart Start temperature limit on Celsius servers"
+    "message": "Prompts to re-enter server logins after moving to a new phone, Bugfix a crash when tapping voice search on devices without speech recognition"
   }
 }

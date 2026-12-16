@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
+import com.weberbox.pifire.R
 import com.weberbox.pifire.core.common.model.DataError
 import com.weberbox.pifire.core.common.model.Result
 import com.weberbox.pifire.core.common.util.CoroutinePoller
@@ -20,7 +21,12 @@ import com.weberbox.pifire.core.repo.SettingsRepo
 import com.weberbox.pifire.core.session.SessionStateHolder
 import com.weberbox.pifire.core.ui.base.BaseViewModel
 import com.weberbox.pifire.core.ui.util.AsUiText.asUiText
+import com.weberbox.pifire.core.ui.util.DialogAction
+import com.weberbox.pifire.core.ui.util.DialogController
+import com.weberbox.pifire.core.ui.util.DialogEvent
+import com.weberbox.pifire.core.ui.util.UiText
 import com.weberbox.pifire.core.ui.util.createUrl
+import com.weberbox.pifire.core.ui.util.uiTextArgsOf
 import com.weberbox.pifire.feature.landing.data.model.ServerUuidData
 import com.weberbox.pifire.feature.landing.data.repo.LandingRepo
 import com.weberbox.pifire.feature.landing.presentation.contract.LandingContract
@@ -30,6 +36,7 @@ import com.weberbox.pifire.navigation.NavGraph
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -56,6 +63,7 @@ class LandingViewModel @Inject constructor(
         firstLaunch = savedStateHandle.toRoute<NavGraph.LandingDest.Landing>().firstLaunch
         collectPrefsFlow()
         collectSettingsData()
+        checkRestoredLogins()
     }
 
     override fun setInitialState() = LandingContract.State(
@@ -126,6 +134,29 @@ class LandingViewModel @Inject constructor(
                     )
                 }
             }
+        }
+    }
+
+    // After a restore from another device, logins and extra headers are gone (see LostKeyCleanup)
+    private fun checkRestoredLogins() {
+        if (!prefsRepo.get(Pref.restoredLoginsLost)) return
+        viewModelScope.launch {
+            val affected = settingsRepo.getSettingsFlow().first().serverMap.values
+                .filter { it.credentialsEnabled || it.headersEnabled }
+                .map { server -> server.name.ifBlank { server.address } }
+            prefsRepo.set(pref = Pref.restoredLoginsLost, value = false)
+            if (affected.isEmpty()) return@launch
+            DialogController.sendEvent(
+                DialogEvent(
+                    title = UiText(R.string.dialog_restored_logins_title),
+                    message = UiText(
+                        resId = R.plurals.dialog_restored_logins_message,
+                        quantity = affected.size,
+                        args = uiTextArgsOf(affected.joinToString(separator = ", ")),
+                    ),
+                    positiveAction = DialogAction(buttonText = UiText(R.string.ok)),
+                ),
+            )
         }
     }
 

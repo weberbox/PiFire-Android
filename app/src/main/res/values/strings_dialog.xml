@@ -37,4 +37,9 @@
 
     <string name="dialog_firebase_failed_title">Firebase Error</string>
     <string name="dialog_firebase_failed_message">This app requires a connection to Firebase for server and feature support configuration as well as app updates. The app will use the default configurations, for proper operation please check if Firebase is being blocked by ad blockers like PiHole, AdGuard etc</string>
+    <string name="dialog_restored_logins_title">Re-enter Server Logins</string>
+    <plurals name="dialog_restored_logins_message">
+        <item quantity="one">Logins and extra headers are stored encrypted and can\'t be moved to a new device. Re-enter them in the server settings for %1$s</item>
+        <item quantity="other">Logins and extra headers are stored encrypted and can\'t be moved to a new device. Re-enter them in the server settings for each of these smokers: %1$s</item>
+    </plurals>
 </resources>

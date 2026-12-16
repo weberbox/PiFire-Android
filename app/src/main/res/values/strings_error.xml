@@ -8,6 +8,7 @@
     <string name="error_network_description">The connection to PiFire was unsuccessful. Check your connection or try again</string>
     <string name="error_no_speech_detected">No speech detected</string>
     <string name="error_recognition_canceled">Speech recognition canceled</string>
+    <string name="error_speech_recognition_unavailable">Speech recognition isn\'t available on this device</string>
     <string name="error_no_results_landing_title">No Smokers Found</string>
     <string name="error_no_results_landing_summary">Try your search again or add a new smoker below</string>
     <string name="error_no_results_recipes_title">No Recipes Found</string>

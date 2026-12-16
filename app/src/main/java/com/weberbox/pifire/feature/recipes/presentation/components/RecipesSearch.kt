@@ -1,6 +1,7 @@
 package com.weberbox.pifire.feature.recipes.presentation.components
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.speech.RecognizerIntent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -57,6 +58,7 @@ import dev.chrisbanes.haze.blur.HazeBlurStyle
 import dev.chrisbanes.haze.blur.hazeBlur
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import timber.log.Timber
 import java.util.Locale
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -171,7 +173,13 @@ internal fun RecipesInputField(
                             )
                             intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
                             intent.putExtra(RecognizerIntent.EXTRA_PROMPT, message)
-                            launcher.launch(intent)
+                            try {
+                                launcher.launch(intent)
+                            } catch (e: ActivityNotFoundException) {
+                                // No speech recognizer installed (emulators, de-Googled devices)
+                                Timber.w(e, "No activity handles speech recognition")
+                                context.showToast(R.string.error_speech_recognition_unavailable)
+                            }
                         },
                     ) {
                         Icon(

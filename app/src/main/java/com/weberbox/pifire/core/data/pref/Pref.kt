@@ -27,5 +27,9 @@ data class Pref<T>(
         val holdTempToolTip = Pref("pref_hold_temp_tooltip", true)
         val biometricSettingsPrompt = Pref("pref_settings_biometrics", false)
         val biometricServerPrompt = Pref("pref_server_biometrics", false)
+        val restoredLoginsLost = Pref("pref_restored_logins_lost", false)
+
+        /** Every encrypted pref, cleared when the key they were encrypted with is lost. */
+        val encrypted: List<Pref<String>> = listOf(headersSetupSession, sentryUserEmail)
     }
 }

@@ -30,7 +30,7 @@ private val localProperties = getLocalProperties()
 
 val vMajor = 3
 val vMinor = 4
-val vPatch = 4
+val vPatch = 5
 val isAlpha = false
 
 android {

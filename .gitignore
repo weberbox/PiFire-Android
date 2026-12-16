@@ -42,6 +42,7 @@ local.properties
 google-services.json
 Secrets.kt
 keystore.properties
+sentry.properties
 
 # Claude Code: personal settings and the running log of uncommitted work
 .claude/settings.local.json
