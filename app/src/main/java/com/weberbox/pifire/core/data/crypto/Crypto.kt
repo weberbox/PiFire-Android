@@ -15,11 +15,13 @@ object Crypto {
     private const val PADDING = KeyProperties.ENCRYPTION_PADDING_PKCS7
     private const val TRANSFORMATION = "$ALGORITHM/$BLOCK_MODE/$PADDING"
 
-    private val keyStore = KeyStore
-        .getInstance("AndroidKeyStore")
-        .apply {
-            load(null)
-        }
+    private val keyStore by lazy {
+        KeyStore
+            .getInstance("AndroidKeyStore")
+            .apply {
+                load(null)
+            }
+    }
 
     // Synchronized so two first-time callers can't each create, and overwrite, the key
     @Synchronized
@@ -27,6 +29,21 @@ object Crypto {
         val existingKey = keyStore
             .getEntry(KEY_ALIAS, null) as? KeyStore.SecretKeyEntry
         return existingKey?.secretKey ?: createKey()
+    }
+
+    /**
+     * Whether this install's key exists, or null if the keystore can't be read. The key never
+     * leaves the device, so data restored from a backup or a device transfer arrives without it.
+     */
+    fun hasKey(): Boolean? = try {
+        keyStore.containsAlias(KEY_ALIAS)
+    } catch (_: Exception) {
+        null
+    }
+
+    /** Creates the key now, so a later missing key can only mean it was lost. */
+    fun ensureKey() {
+        getKey()
     }
 
     private fun createKey(): SecretKey = KeyGenerator

@@ -48,7 +48,7 @@ class Prefs @Inject constructor(
 
             is String -> {
                 if (pref.isEncrypted) {
-                    decrypt(sharedPrefs.getString(pref.key, defValue)) as T
+                    decrypt(key = pref.key, value = sharedPrefs.getString(pref.key, defValue)) as T
                 } else {
                     sharedPrefs.getString(pref.key, defValue) as T
                 }
@@ -87,6 +87,8 @@ class Prefs @Inject constructor(
         }
     }
 
+    fun contains(pref: Pref<*>): Boolean = sharedPrefs.contains(pref.key)
+
     fun <T> clear(pref: Pref<T>) {
         sharedPrefs.edit {
             remove(pref.key)
@@ -106,13 +108,15 @@ class Prefs @Inject constructor(
         return String()
     }
 
-    private fun decrypt(value: String?): String {
+    private fun decrypt(key: String, value: String?): String {
         if (!value.isNullOrBlank()) {
             try {
                 val bytes = Base64.getDecoder().decode(value)
                 return Crypto.decrypt(bytes).decodeToString()
             } catch (e: Exception) {
+                // An unreadable value stays unreadable, so drop it instead of failing every read
                 Timber.e(e, "Crypto Decrypt Exception")
+                sharedPrefs.edit { remove(key) }
             }
         }
         return String()

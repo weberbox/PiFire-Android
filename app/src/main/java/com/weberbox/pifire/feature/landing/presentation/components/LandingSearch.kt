@@ -1,6 +1,7 @@
 package com.weberbox.pifire.feature.landing.presentation.components
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.speech.RecognizerIntent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -55,6 +56,7 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.hazeBlur
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import timber.log.Timber
 import java.util.Locale
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -87,9 +89,10 @@ internal fun LandingInputField(
         if (it.resultCode == Activity.RESULT_OK) {
             val data = it.data
             val result = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
-            if (result?.get(0) != null) {
-                textFieldState.setTextAndPlaceCursorAtEnd(result[0])
-                onSearch(result[0])
+                ?.firstOrNull()
+            if (result != null) {
+                textFieldState.setTextAndPlaceCursorAtEnd(result)
+                onSearch(result)
             } else {
                 context.showToast(R.string.error_no_speech_detected)
             }
@@ -183,7 +186,13 @@ internal fun LandingInputField(
                             )
                             intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
                             intent.putExtra(RecognizerIntent.EXTRA_PROMPT, message)
-                            launcher.launch(intent)
+                            try {
+                                launcher.launch(intent)
+                            } catch (e: ActivityNotFoundException) {
+                                // No speech recognizer installed (emulators, de-Googled devices)
+                                Timber.w(e, "No activity handles speech recognition")
+                                context.showToast(R.string.error_speech_recognition_unavailable)
+                            }
                         },
                     ) {
                         Icon(

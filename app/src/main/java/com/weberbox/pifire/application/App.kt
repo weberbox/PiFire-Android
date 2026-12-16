@@ -7,6 +7,7 @@ import android.os.StrictMode.ThreadPolicy
 import android.os.StrictMode.VmPolicy
 import com.weberbox.pifire.BuildConfig
 import com.weberbox.pifire.core.constants.AppConfig
+import com.weberbox.pifire.core.data.crypto.LostKeyCleanup
 import com.weberbox.pifire.core.data.pref.Pref
 import com.weberbox.pifire.core.data.pref.Prefs
 import com.weberbox.pifire.core.log.DebugLogTree
@@ -28,9 +29,15 @@ class App : Application() {
     @Inject
     lateinit var streamAlertNotifier: StreamAlertNotifier
 
+    @Inject
+    lateinit var lostKeyCleanup: LostKeyCleanup
+
     override fun onCreate() {
         super.onCreate()
         app = this
+
+        // Before Sentry or anything else reads encrypted data
+        lostKeyCleanup.run()
 
         if (!AppConfig.DEBUG) {
             sentryIO.init()

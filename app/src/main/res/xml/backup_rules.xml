@@ -1,8 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and lower. Encrypted data is useless without this device's keystore key, which
+     backups never include, so it stays out (see LostKeyCleanup). -->
 <full-backup-content>
     <exclude
         domain="file"
         path="datastore/headers_data" />
+    <exclude
+        domain="file"
+        path="datastore/push_registration_data" />
     <exclude
         domain="sharedpref"
         path="com.google.android.gms.appid.xml" />
