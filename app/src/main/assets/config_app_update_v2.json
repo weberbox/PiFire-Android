@@ -1,7 +1,7 @@
 {
   "stable": {
-    "latestVersionCode": 3040500,
+    "latestVersionCode": 3040600,
     "minVersionCode": 3030100,
-    "message": "Prompts to re-enter server logins after moving to a new phone, Bugfix a crash when tapping voice search on devices without speech recognition"
+    "message": "Bugfix the dashboard failing to load when a wireless probe, like a Meater, reports an unreadable ETA"
   }
 }

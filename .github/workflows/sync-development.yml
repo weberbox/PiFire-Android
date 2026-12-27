@@ -1,0 +1,39 @@
+# Fast-forwards development to master after a PR merge, so the merge commits that land on master
+# don't leave development "behind". Never creates commits or force-pushes: if development already
+# has new work, the fast-forward is refused and development has to be synced by hand
+# (git merge origin/master).
+name: Sync development
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-development
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: development
+          fetch-depth: 0
+
+      - name: Fast-forward development to master
+        run: |
+          git fetch origin master
+          if git merge-base --is-ancestor origin/master HEAD; then
+            echo "development already contains master; nothing to do"
+            exit 0
+          fi
+          if ! git merge --ff-only origin/master; then
+            echo "::error::development has commits that aren't on master; run 'git merge origin/master' on development by hand"
+            exit 1
+          fi
+          git push origin HEAD:development

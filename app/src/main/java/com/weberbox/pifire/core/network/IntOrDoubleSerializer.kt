@@ -18,7 +18,8 @@ import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlin.math.roundToInt
 
-// Celsius servers send decimals where Fahrenheit servers send whole numbers.
+// Celsius servers send decimals where Fahrenheit servers send whole numbers, and some probes
+// (e.g. Meater) report values past the Int range.
 object IntOrDoubleSerializer : KSerializer<Int?> {
     override val descriptor: SerialDescriptor =
         PrimitiveSerialDescriptor("IntOrDouble", PrimitiveKind.INT)
@@ -61,8 +62,11 @@ private fun Decoder.asJsonDecoder(): JsonDecoder = this as? JsonDecoder ?: throw
     "This serializer only works with JSON",
 )
 
+// Out-of-range values become null rather than clamping to Int.MAX_VALUE.
 private fun JsonElement.toIntOrNull(): Int? {
     val primitive = this as? JsonPrimitive ?: return null
     return primitive.intOrNull
-        ?: primitive.doubleOrNull?.takeIf { it.isFinite() }?.roundToInt()
+        ?: primitive.doubleOrNull
+            ?.takeIf { it.isFinite() && it >= Int.MIN_VALUE && it <= Int.MAX_VALUE }
+            ?.roundToInt()
 }
