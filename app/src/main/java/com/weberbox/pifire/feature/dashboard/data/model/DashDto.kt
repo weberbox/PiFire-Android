@@ -71,6 +71,7 @@ data class DashDto(
     data class Probe(
         val title: String? = null,
         val label: String? = null,
+        @Serializable(with = IntOrDoubleSerializer::class)
         val eta: Int? = null,
         val temp: Double? = null,
         @Serializable(with = IntOrDoubleSerializer::class)

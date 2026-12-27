@@ -1,9 +1,21 @@
 {
   "changelog": [
     {
-      "version": "3.4.5",
+      "version": "3.4.6",
       "date": "",
       "current": true,
+      "isAlpha": false,
+      "logs": [
+        {
+          "type": "fix",
+          "text": "Bugfix the dashboard failing to load when a wireless probe, like a Meater, reports an unreadable ETA"
+        }
+      ]
+    },
+    {
+      "version": "3.4.5",
+      "date": "",
+      "current": false,
       "isAlpha": false,
       "logs": [
         {
